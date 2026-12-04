@@ -1,0 +1,47 @@
+id: cbeb5539-97fe-498d-ad38-c4d3d6aee876
+name: SLZ-014 Exec, attach or port-forward into a pod
+description: |
+  Someone opened a shell (exec), attached to, or port-forwarded into a pod on an AKS cluster, and
+  the API server allowed it. That reaches inside a workload past its admission policy and network
+  policy, so it is High in a tenant namespace (triage, voice, meetings) and Medium elsewhere. Nobody
+  is left out. Current kubectl does all three over WebSockets, which the API server audits as verb
+  get; AKS's kube-audit-admin category drops get, so with kube-audit-admin alone (Project 7's
+  setting) only the old SPDY route (verb create) is seen. The rule reads AKSAudit and AKSAuditAdmin
+  alike, so it covers WebSockets once kube-audit is sent (D16). One alert per request (AuditId):
+  a long-running request is audited at ResponseStarted and ResponseComplete (D17).
+severity: High
+kind: Scheduled
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Execution]
+relevantTechniques: [T1609]
+query: |
+  union isfuzzy=true AKSAudit, AKSAuditAdmin
+  | where tostring(ObjectRef.resource) == "pods" and tostring(ObjectRef.subresource) in ("exec", "attach", "portforward")
+  | where Verb in ("get", "create")
+  | where Stage in ("ResponseStarted", "ResponseComplete")
+  | where toint(ResponseStatus.code) < 400
+  | summarize arg_min(TimeGenerated, *) by AuditId
+  | extend Action = tostring(ObjectRef.subresource), Namespace = tostring(ObjectRef.namespace),
+      Pod = tostring(ObjectRef.name), Username = tostring(User.username), SourceIp = tostring(SourceIps[0])
+  | extend AlertSeverity = iff(Namespace in ("triage", "voice", "meetings"), "High", "Medium")
+  | project TimeGenerated, Action, Verb, Namespace, Pod, Username, SourceIp, UserAgent, RequestUri, AlertSeverity,
+      ResourceId = _ResourceId, AuditId
+alertDetailsOverride:
+  alertSeverityColumnName: AlertSeverity
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: Username
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: SourceIp
+  - entityType: AzureResource
+    fieldMappings:
+      - identifier: ResourceId
+        columnName: ResourceId
+version: 1.0.0

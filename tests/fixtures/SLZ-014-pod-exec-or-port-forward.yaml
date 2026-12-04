@@ -1,0 +1,56 @@
+cases:
+  - name: kubectl exec over WebSockets (verb get) in a tenant namespace, kube-audit on -> alert, High
+    expect: 1
+    expect_values: { AlertSeverity: High, Action: exec }
+    rows:
+      AKSAudit:
+        - { TimeGenerated: "2026-12-03T19:20:00Z", AuditId: w1, Stage: ResponseStarted, Verb: get,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 }, UserAgent: kubectl/v1.37.2, SourceIps: [88.201.12.34],
+            ObjectRef: { resource: pods, subresource: exec, namespace: triage, name: http-6d9f-abcde },
+            RequestUri: "/api/v1/namespaces/triage/pods/http-6d9f-abcde/exec?command=sh&stdin=true&tty=true",
+            ResponseStatus: { code: 101 } }
+        - { TimeGenerated: "2026-12-03T19:25:00Z", AuditId: w1, Stage: ResponseComplete, Verb: get,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 },
+            ObjectRef: { resource: pods, subresource: exec, namespace: triage, name: http-6d9f-abcde },
+            ResponseStatus: { code: 101 } }
+
+  - name: exec the old way (SPDY, verb create), kube-audit-admin only, two stages -> one alert, High
+    expect: 1
+    expect_values: { AlertSeverity: High, Verb: create }
+    rows:
+      AKSAuditAdmin:
+        - { TimeGenerated: "2026-12-03T19:21:00Z", AuditId: s1, Stage: ResponseStarted, Verb: create,
+            User: { username: "system:serviceaccount:meetings:worker" },
+            ObjectRef: { resource: pods, subresource: exec, namespace: meetings, name: worker-1 }, ResponseStatus: { code: 101 } }
+        - { TimeGenerated: "2026-12-03T19:22:00Z", AuditId: s1, Stage: ResponseComplete, Verb: create,
+            User: { username: "system:serviceaccount:meetings:worker" },
+            ObjectRef: { resource: pods, subresource: exec, namespace: meetings, name: worker-1 }, ResponseStatus: { code: 101 } }
+
+  - name: port-forward into a platform pod -> alert, Medium
+    expect: 1
+    expect_values: { AlertSeverity: Medium, Action: portforward }
+    rows:
+      AKSAudit:
+        - { TimeGenerated: "2026-12-03T19:23:00Z", AuditId: p1, Stage: ResponseStarted, Verb: get,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 },
+            ObjectRef: { resource: pods, subresource: portforward, namespace: kube-system, name: coredns-1 },
+            ResponseStatus: { code: 101 } }
+
+  - name: an exec refused by RBAC (403) -> no alert
+    expect: 0
+    rows:
+      AKSAudit:
+        - { TimeGenerated: "2026-12-03T19:24:00Z", AuditId: r1, Stage: ResponseComplete, Verb: get,
+            User: { username: "system:serviceaccount:voice:gateway" },
+            ObjectRef: { resource: pods, subresource: exec, namespace: voice, name: gateway-1 }, ResponseStatus: { code: 403 } }
+
+  - name: reading a pod and its logs (no exec) -> no alert
+    expect: 0
+    rows:
+      AKSAudit:
+        - { TimeGenerated: "2026-12-03T19:26:00Z", AuditId: g1, Stage: ResponseComplete, Verb: get,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 },
+            ObjectRef: { resource: pods, namespace: triage, name: http-6d9f-abcde }, ResponseStatus: { code: 200 } }
+        - { TimeGenerated: "2026-12-03T19:26:01Z", AuditId: g2, Stage: ResponseComplete, Verb: get,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 },
+            ObjectRef: { resource: pods, subresource: log, namespace: triage, name: http-6d9f-abcde }, ResponseStatus: { code: 200 } }

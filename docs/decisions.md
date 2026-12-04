@@ -176,3 +176,31 @@ GET that the API server audits as verb `get`. `kube-audit-admin`, the only audit
 `get` and `list`. So an interactive exec on the platform's cluster leaves no row. Sending `kube-audit` would close
 it, at the highest log cost of AKS's categories (Microsoft's own warning), so the platform keeps it off and the exec
 rule (D17) reads `AKSAudit` and `AKSAuditAdmin` alike, ready for the day it is on.
+
+## D17 — Detections for the AKS platform (SLZ-011 to SLZ-014, Project 7 M8)
+Four rules on the tables D16 added, each built on what Project 7's real evenings logged (2026-11-30, 2026-12-02/03),
+read with free queries before any rule was written:
+- **SLZ-011, the registry used from outside the private network** (`ContainerRegistryRepositoryEvents`). Real: every
+  pull came from a private address (containerd, the kubelet), every push and import from a public one (the operator's
+  crane, docker, `az acr import`). So a successful pull from a public address is High; pushes and imports are an
+  expected Medium on every evening, kept because a tampered image is how a supply-chain attack starts; deletes High.
+  The status is in `ResultDescription` (`ResultType` is the literal `HttpStatusCode`).
+- **SLZ-012, a Key Vault secret read from outside the private network** (`AzureDiagnostics`, Key Vault). Real: 346
+  successful `SecretGet`s, all from private addresses (the CSI driver as each tenant); from public addresses only the
+  operator's `SecretGet` 404 then `SecretSet` (`aks.sh keys`), and CI's `VaultGet`/`VaultDelete` from its runners. So
+  "public" is not only the operator, and CI never reads a secret. A successful read of a value from a public address
+  is High, a listing Medium. Silent on the real evenings, as it should be. Not covered: the 32 `SecretGet Forbidden`
+  from private addresses at the end of evening 2, which match the destroy removing the tenants' roles while their
+  pods still ran; a cross-tenant read attempt would look the same.
+- **SLZ-013, Kubernetes RBAC changed by anyone but AKS** (`AKSAuditAdmin`). Real: 2,713 writes by `aksService` (AKS's
+  own control plane: the eno add-on reconciler, cluster create and delete), and 89 by the operator's object id (Helm,
+  kubectl). Only `aksService` is left out, by name; service accounts are not, since a stolen token binding itself is
+  the point. Humans always fire (as in SLZ-001), named through `KnownPrincipals()` as a label, not an allowlist. A
+  cluster-wide binding created or changed is High. Counts one row per request (`Stage == "ResponseComplete"`).
+- **SLZ-014, exec, attach or port-forward into a pod** (`AKSAudit` and `AKSAuditAdmin`). Real: no row, as D16's blind
+  spot predicts. The rule matches verbs `get` (WebSockets) and `create` (SPDY), one alert per `AuditId`, High in a
+  tenant namespace. With `kube-audit-admin` alone it only sees SPDY.
+Identities are never allowlisted in these four: the kubelet's and the tenants' object ids change with every apply,
+and the private endpoints make the network origin the stronger signal. Fixtures: 21 cases shaped like the real rows,
+85 in all. Evidence: `--real` on the exported evenings (`m8-real-run.txt`). Not deployed: `sentinel/` would create
+them on its next apply, which Salman isn't making (D16), so none has raised a live alert.
