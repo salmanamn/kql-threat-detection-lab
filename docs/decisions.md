@@ -156,3 +156,23 @@ The same session raised SLZ-010 for the gateway's federated credential (`id-voic
 written by `id-slz-apply`): no allowlist by design (D14), so it stays an expected Medium on every
 apply and destroy of that stack — close as Benign Positive. D14's "only the hand-applied bootstrap
 root creates them" no longer holds: workload-identity stacks create one per apply.
+
+## D16 — Project 7 M8: the AKS platform's tables, exported from its real evenings (no new Azure)
+Project 7 (secure-ai-platform) M8 adds detections for its AKS platform: image pulls from the registry, Key Vault
+secret reads, Kubernetes RBAC changes, and exec/attach/port-forward into tenant namespaces (SLZ-011 to SLZ-014, D17).
+Salman's call (2026-12-04): no new Azure spend, so no deployment evening and no apply of `sentinel/`. The rules are
+proven on fixtures and, with `--real`, on the logs of Project 7's evenings (2026-12-02/03) still in `log-slz-platform`.
+Reading those is a free query.
+`export-la.sh` now filters per table: `ContainerRegistryRepositoryEvents`, `AzureDiagnostics` (Key Vault rows only:
+it holds every service's Azure-diagnostics-mode logs) and `AKSAuditAdmin` (RBAC and exec/attach/port-forward rows
+only: its request and response objects are large). A table with no rows keeps its committed schema. `AKSAudit` has
+`AKSAuditAdmin`'s columns (Microsoft Learn); the platform doesn't send it, so its schema is derived.
+**Network origin, not identity:** the kubelet's and the tenants' identities are created by each apply, so their object
+ids change every evening and `KnownPrincipals()` can't list them. The registry and the vaults answer only their
+private endpoints (the cluster's node subnet) and, publicly, the operator's ISP ranges (Project 7 D39, D41, D48). So
+a pull or a secret read from a public address is never the kubelet or a tenant.
+**The exec blind spot:** current kubectl runs exec, attach and port-forward over WebSockets, which start with an HTTP
+GET that the API server audits as verb `get`. `kube-audit-admin`, the only audit category the platform sends, drops
+`get` and `list`. So an interactive exec on the platform's cluster leaves no row. Sending `kube-audit` would close
+it, at the highest log cost of AKS's categories (Microsoft's own warning), so the platform keeps it off and the exec
+rule (D17) reads `AKSAudit` and `AKSAuditAdmin` alike, ready for the day it is on.
