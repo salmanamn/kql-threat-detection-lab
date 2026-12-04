@@ -204,3 +204,24 @@ Identities are never allowlisted in these four: the kubelet's and the tenants' o
 and the private endpoints make the network origin the stronger signal. Fixtures: 21 cases shaped like the real rows,
 85 in all. Evidence: `--real` on the exported evenings (`m8-real-run.txt`). Not deployed: `sentinel/` would create
 them on its next apply, which Salman isn't making (D16), so none has raised a live alert.
+
+## D18 — The real run corrected two of M8's assumptions (updates D16, D17)
+`--real` on the 30-day export (`m8-real-run.txt`, first run 2026-12-04) reached back to Project 4's evenings
+(2026-11-19/20), which Part 1's probe (from 2026-11-28) had not looked at:
+- **SLZ-011 is scoped to registries behind a private endpoint** (`LoginServer startswith "craiplatazure"`, Project 7).
+  The first run gave 48 hits, 34 of them on Project 4's three `acrvoiceazure*` registries. Those had no private
+  endpoint, so their kubelets pulled from AKS's public outbound addresses: 10 pulls called High, wrongly. D16's
+  premise ("a public address is never the kubelet") holds only where a private endpoint exists. A new negative
+  fixture case keeps Project 4's shape out. A registry added behind a private endpoint must join the prefix.
+- **D16's exec blind spot is wrong as written.** The real logs hold three execs by Project 4's CI (`id-slz-apply`,
+  2026-11-20, its network-policy probe pod in `voice`, `kubectl/v1.37.2`) in `AKSAuditAdmin` with verb **`create`**.
+  So current kubectl's exec reaches `kube-audit-admin`, which keeps it. D16 reasoned from the WebSocket handshake
+  being an HTTP GET; Kubernetes 1.35 began requiring the `create` permission for connection upgrades, which fits what
+  the API server logged. SLZ-014 keeps matching `get` as well, for clients that still show up that way. Its three
+  real hits are expected true positives: CI testing its own network policy, High because `voice` is a tenant
+  namespace.
+- **SLZ-013: 71 hits, not the 89 operator writes the probe counted.** The probe counted every row; the rule counts
+  only accepted requests (`2xx`) at `ResponseComplete`. The other 18 are the operator's requests that the API server
+  refused or that weren't at that stage (`m8-real-run.txt` ends with the split).
+After the fix: SLZ-011 14 (all Project 7's, the operator's pushes and import, Medium), SLZ-012 0, SLZ-013 71
+(18 High), SLZ-014 3 (High). 86 fixture cases.
