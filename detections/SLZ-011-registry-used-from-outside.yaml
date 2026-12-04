@@ -9,7 +9,10 @@ description: |
   operator loads images (crane, docker, az acr import): an expected Medium on every evening, kept
   because pushing a tampered image is how a supply-chain attack starts. Deletes are High. Identities
   are not listed: the kubelet's object id changes with every cluster (D16, D17). Only successful
-  requests (2xx) count; refused ones never reach a repository event.
+  requests (2xx) count; refused ones never reach a repository event. Only registries behind a private
+  endpoint are in scope (login server craiplatazure*, Project 7): a registry without one, like
+  Project 4's acrvoiceazure*, is pulled by its kubelet from AKS's public outbound addresses, which
+  this rule would call High on every evening (D18).
 severity: Medium
 kind: Scheduled
 queryFrequency: 1h
@@ -20,6 +23,7 @@ tactics: [Persistence, Collection]
 relevantTechniques: [T1525, T1530]
 query: |
   ContainerRegistryRepositoryEvents
+  | where LoginServer startswith "craiplatazure"
   | extend CallerIp = tostring(split(CallerIpAddress, ":")[0])
   | where isnotempty(CallerIp) and not(coalesce(ipv4_is_private(CallerIp), false))
   | where ResultDescription startswith "2"
@@ -41,4 +45,4 @@ entityMappings:
     fieldMappings:
       - identifier: ResourceId
         columnName: ResourceId
-version: 1.0.0
+version: 1.1.0
