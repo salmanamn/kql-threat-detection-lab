@@ -1,0 +1,44 @@
+id: c1582141-be92-4052-b4c1-65a1d21fab73
+name: SLZ-011 Container registry used from outside the private network
+description: |
+  An image was pulled from, pushed to, imported into or deleted from a Premium container registry by a
+  caller with a public address. Project 7's registry is reached by the cluster's kubelet only through
+  its private endpoint (a private address, user agent containerd), and its public side answers only
+  the operator's ISP ranges. So a pull from a public address is never the cluster: it is a stolen
+  token or the operator, and it is High. A push or an import from a public address is how the
+  operator loads images (crane, docker, az acr import): an expected Medium on every evening, kept
+  because pushing a tampered image is how a supply-chain attack starts. Deletes are High. Identities
+  are not listed: the kubelet's object id changes with every cluster (D16, D17). Only successful
+  requests (2xx) count; refused ones never reach a repository event.
+severity: Medium
+kind: Scheduled
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Persistence, Collection]
+relevantTechniques: [T1525, T1530]
+query: |
+  ContainerRegistryRepositoryEvents
+  | extend CallerIp = tostring(split(CallerIpAddress, ":")[0])
+  | where isnotempty(CallerIp) and not(coalesce(ipv4_is_private(CallerIp), false))
+  | where ResultDescription startswith "2"
+  | extend AlertSeverity = iff(OperationName in~ ("Pull", "Delete", "Untag"), "High", "Medium")
+  | project TimeGenerated, OperationName, Identity, CallerIp, UserAgent, LoginServer, Repository, Tag, Digest,
+      AlertSeverity, ResourceId = _ResourceId, CorrelationId
+alertDetailsOverride:
+  alertSeverityColumnName: AlertSeverity
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: Identity
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIp
+  - entityType: AzureResource
+    fieldMappings:
+      - identifier: ResourceId
+        columnName: ResourceId
+version: 1.0.0

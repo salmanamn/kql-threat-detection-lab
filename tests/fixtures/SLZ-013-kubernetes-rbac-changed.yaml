@@ -1,0 +1,55 @@
+cases:
+  - name: the operator's Helm install patches a cluster role binding (M7) -> alert, High, named operator
+    expect: 1
+    expect_values: { AlertSeverity: High, KnownAs: "operator: operator (laptop applies of bootstrap/ and platform/)" }
+    rows:
+      AKSAuditAdmin:
+        - { TimeGenerated: "2026-12-03T19:04:06Z", AuditId: a1, Stage: ResponseComplete, Verb: patch,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 }, UserAgent: Helm/4.3.2, SourceIps: [88.201.12.34],
+            ObjectRef: { apiGroup: rbac.authorization.k8s.io, resource: clusterrolebindings, name: keda-operator },
+            ResponseStatus: { code: 200 },
+            _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-aiplat-azure/providers/microsoft.containerservice/managedclusters/aks-aiplat-azure }
+
+  - name: a service account token binds itself to a role in a tenant namespace -> alert, Medium, unknown
+    expect: 1
+    expect_values: { AlertSeverity: Medium, KnownAs: "" }
+    rows:
+      AKSAuditAdmin:
+        - { TimeGenerated: "2026-12-03T19:30:00Z", AuditId: b1, Stage: ResponseComplete, Verb: create,
+            User: { username: "system:serviceaccount:triage:http" }, UserAgent: python-requests/2.32, SourceIps: [10.244.0.17],
+            ObjectRef: { apiGroup: rbac.authorization.k8s.io, resource: rolebindings, namespace: triage, name: me-admin },
+            ResponseStatus: { code: 201 } }
+
+  - name: one request audited at two stages -> one alert
+    expect: 1
+    rows:
+      AKSAuditAdmin:
+        - { TimeGenerated: "2026-12-03T19:31:00Z", AuditId: c1, Stage: RequestReceived, Verb: delete,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 },
+            ObjectRef: { apiGroup: rbac.authorization.k8s.io, resource: roles, namespace: voice, name: x } }
+        - { TimeGenerated: "2026-12-03T19:31:00Z", AuditId: c1, Stage: ResponseComplete, Verb: delete,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 },
+            ObjectRef: { apiGroup: rbac.authorization.k8s.io, resource: roles, namespace: voice, name: x },
+            ResponseStatus: { code: 200 } }
+
+  - name: AKS's own add-on reconciler patches roles (M7, 2335 of these) -> no alert
+    expect: 0
+    rows:
+      AKSAuditAdmin:
+        - { TimeGenerated: "2026-12-03T19:57:30Z", AuditId: d1, Stage: ResponseComplete, Verb: patch,
+            User: { username: aksService }, UserAgent: eno-reconciler/v0.1.20,
+            ObjectRef: { apiGroup: rbac.authorization.k8s.io, resource: roles, namespace: kube-system, name: coredns },
+            ResponseStatus: { code: 200 } }
+
+  - name: a refused binding (403) and an operator's change outside RBAC -> no alert
+    expect: 0
+    rows:
+      AKSAuditAdmin:
+        - { TimeGenerated: "2026-12-03T19:32:00Z", AuditId: e1, Stage: ResponseComplete, Verb: create,
+            User: { username: "system:serviceaccount:voice:gateway" },
+            ObjectRef: { apiGroup: rbac.authorization.k8s.io, resource: clusterrolebindings, name: grab },
+            ResponseStatus: { code: 403 } }
+        - { TimeGenerated: "2026-12-03T19:33:00Z", AuditId: e2, Stage: ResponseComplete, Verb: patch,
+            User: { username: d22fd9d2-84ae-42f5-8812-bea78456de61 },
+            ObjectRef: { apiGroup: apps, resource: deployments, namespace: triage, name: http },
+            ResponseStatus: { code: 200 } }

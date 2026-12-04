@@ -1,0 +1,50 @@
+id: af868022-96f0-48e1-8689-83f97af7756c
+name: SLZ-013 Kubernetes RBAC changed by anyone but AKS
+description: |
+  A Role, ClusterRole, RoleBinding or ClusterRoleBinding was created, changed or deleted on an AKS
+  cluster, and the API server accepted it. AKS's own control plane (user aksService: the add-on
+  reconciler eno, cluster create and delete) changes RBAC thousands of times an evening and is left
+  out by name; nothing else is, service accounts included, because a stolen service account token
+  that grants itself a binding is exactly what this rule is for. Humans always fire (like SLZ-001):
+  the operator's Helm installs and kubectl applies are expected true positives on every deploy, and
+  the alert names them through KnownPrincipals() (a label here, never an allowlist). A cluster-wide
+  binding created or changed is High: it grants rights in every namespace. Reads kube-audit-admin
+  (AKSAuditAdmin), which keeps every write (D16, D17).
+severity: Medium
+kind: Scheduled
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [PrivilegeEscalation, Persistence]
+relevantTechniques: [T1098.006]
+query: |
+  AKSAuditAdmin
+  | where tostring(ObjectRef.apiGroup) == "rbac.authorization.k8s.io"
+  | where Verb in ("create", "update", "patch", "delete", "deletecollection")
+  | where Stage == "ResponseComplete"
+  | where toint(ResponseStatus.code) >= 200 and toint(ResponseStatus.code) < 300
+  | extend Username = tostring(User.username)
+  | where Username != "aksService"
+  | lookup kind=leftouter (KnownPrincipals() | project Username = PrincipalId, KnownAs = strcat(Role, ": ", Name)) on Username
+  | extend Resource = tostring(ObjectRef.resource), Namespace = tostring(ObjectRef.namespace), Name = tostring(ObjectRef.name)
+  | extend AlertSeverity = iff(Resource == "clusterrolebindings" and Verb in ("create", "update", "patch"), "High", "Medium")
+  | extend SourceIp = tostring(SourceIps[0])
+  | project TimeGenerated, Verb, Resource, Namespace, Name, Username, KnownAs, SourceIp, UserAgent, AlertSeverity,
+      ResourceId = _ResourceId, AuditId
+alertDetailsOverride:
+  alertSeverityColumnName: AlertSeverity
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: Username
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: SourceIp
+  - entityType: AzureResource
+    fieldMappings:
+      - identifier: ResourceId
+        columnName: ResourceId
+version: 1.0.0
