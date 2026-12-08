@@ -26,7 +26,8 @@ Microsoft Sentinel analytics rules.
     ./scripts/test-detections.py --real                   # real data (SecLab)
     docker compose down
 
-Design decisions: [docs/decisions.md](docs/decisions.md).
+Design decisions: [docs/decisions.md](docs/decisions.md). The story in one page:
+[docs/case-study.md](docs/case-study.md).
 Status: **done.** 14 detections, 86 fixture tests in CI. SLZ-001 to SLZ-008 fired on real Azure
 logs (M4, [evidence](docs/evidence/m4-real-run.txt)) and as live Sentinel alerts/incidents (M5,
 [evidence](docs/evidence/m5-sentinel-incidents.txt)). SLZ-009 and SLZ-010 cover the
