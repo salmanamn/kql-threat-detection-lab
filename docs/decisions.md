@@ -225,3 +225,12 @@ them on its next apply, which Salman isn't making (D16), so none has raised a li
   refused or that weren't at that stage (`m8-real-run.txt` ends with the split).
 After the fix: SLZ-011 14 (all Project 7's, the operator's pushes and import, Medium), SLZ-012 0, SLZ-013 71
 (18 High), SLZ-014 3 (High). 86 fixture cases.
+
+## D19 — Retired (2026-12-08): the Sentinel root destroyed, the workspace with the platform
+- `log-slz-platform` was disconnected from the Defender portal, then `sentinel/` was destroyed with Terraform (the
+  10 live rules, the `KnownPrincipals` saved function, its wait, the onboarding); the workspace went with Project 1's
+  `platform/` (secure-landing-zone D28). SLZ-011 to SLZ-014 were never deployed.
+- What still works: the YAML detections, the fixtures and `test-detections.py` on the Kusto emulator, in CI too.
+  What doesn't: exporting real logs (`export-la.sh`), `--real` runs on new data, `simulate.sh`, `la-query.sh`. The
+  evidence files (`m4-real-run.txt`, `m5-sentinel-incidents.txt`, `m9-*`, `p4-m8-real-run.txt`, `m8-real-run.txt`)
+  stand for the runs they record.
