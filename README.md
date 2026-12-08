@@ -33,3 +33,8 @@ logs (M4, [evidence](docs/evidence/m4-real-run.txt)) and as live Sentinel alerts
 [ticket-triage-agent](https://github.com/salmanamn/ticket-triage-agent) stack, which deploys through
 the same CI identities (D14). Known gap: rejected Shared Key requests are not logged by storage
 (D10), covered by SLZ-003 (High on state) and SLZ-008. The [arabic-voice-assistant](https://github.com/salmanamn/arabic-voice-assistant) AKS stack added AKS's first-party service principal to `KnownPrincipals()` (D15). The [secure-ai-platform](https://github.com/salmanamn/secure-ai-platform) AKS platform added SLZ-011 to SLZ-014: the registry and Key Vault used from outside their private endpoints, Kubernetes RBAC changes, and exec into pods, built on its real evenings' logs and run on them ([evidence](docs/evidence/m8-real-run.txt), D16, D17). Not deployed to Sentinel.
+
+**Retired on 2026-12-08** ([D19](docs/decisions.md)): the Sentinel rules and the `log-slz-platform` workspace are
+gone, with the rest of the lab's Azure footprint. The detections and their 86 fixture tests still run on the local
+emulator and in CI; `export-la.sh`, `--real` and `simulate.sh` need a workspace that no longer exists. The committed
+evidence records what they found while it did.
